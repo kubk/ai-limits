@@ -14,6 +14,18 @@ import (
 type settings struct {
 	// Order is the provider ids, top first, as set on the settings screen.
 	Order []string `json:"order,omitempty"`
+	// Badge is whose resets the menu bar badge counts down to: a provider
+	// id, badgeAny ("") for all of them, or badgeOff.
+	Badge string `json:"badge,omitempty"`
+}
+
+const (
+	badgeAny = ""
+	badgeOff = "off"
+)
+
+func (s settings) clone() settings {
+	return settings{Order: slices.Clone(s.Order), Badge: s.Badge}
 }
 
 func settingsPath() string {
@@ -79,7 +91,20 @@ func (a *app) move(i, delta int) {
 		order[k] = p.id
 	}
 	a.settings.Order = order
+	a.persist()
+}
+
+// setBadge sets whose resets the menu bar badge shows, and saves it.
+func (a *app) setBadge(badge string) {
+	a.settings.Badge = badge
+	a.persist()
+	if a.tray != nil {
+		a.updateIcon()
+	}
+}
+
+func (a *app) persist() {
 	if a.save != nil {
-		a.save(settings{Order: slices.Clone(order)})
+		a.save(a.settings.clone())
 	}
 }

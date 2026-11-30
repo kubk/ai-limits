@@ -114,7 +114,7 @@ func (a *app) refresh() {
 
 // updateIcon redraws the tray icon when its badge's text changes.
 func (a *app) updateIcon() {
-	b := badgeText(a.windows, time.Now())
+	b := badgeText(a.windows, a.settings.Badge, time.Now())
 	if b == a.badge {
 		return
 	}

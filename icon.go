@@ -20,11 +20,15 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// badgeText is the time to the soonest reset of any limit, as "13h" or
-// "45m", when that is less than a day away; "" otherwise.
-func badgeText(windows map[string][]limits.Window, now time.Time) string {
+// badgeText is the time to the soonest reset of a limit of the provider
+// only (any provider for badgeAny, none for badgeOff), as "13h" or "45m",
+// when that is less than a day away; "" otherwise.
+func badgeText(windows map[string][]limits.Window, only string, now time.Time) string {
 	var soonest time.Duration
-	for _, ws := range windows {
+	for id, ws := range windows {
+		if only != badgeAny && id != only {
+			continue
+		}
 		for _, w := range ws {
 			if w.ResetsAt.IsZero() {
 				continue

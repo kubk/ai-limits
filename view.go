@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"ai-limits/limits"
@@ -72,7 +73,7 @@ func (a *app) header(c *ui.Context) {
 	t := c.Theme()
 	ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
 		if a.editing {
-			ui.Text(c, "Order").FontSize(13).FontWeight(600)
+			ui.Text(c, "Settings").FontSize(13).FontWeight(600)
 			ui.Spacer(c)
 			iconButton(c, "done", "Done", "Back to limits", "checkmark", false, func() { a.editing = false })
 			return
@@ -108,6 +109,32 @@ func (a *app) orderList(c *ui.Context) {
 				iconButton(c, "down", "Move "+p.name+" down", "Move down", "chevron.down", i == len(list)-1, func() { a.move(i, +1) })
 			})
 		}
+	})
+	a.badgePicker(c)
+}
+
+// badgeChoices are the menu bar badge's choices, as the picker names them.
+func badgeChoices() (names, ids []string) {
+	names, ids = []string{"Any provider"}, []string{badgeAny}
+	for _, p := range providers {
+		names, ids = append(names, p.name), append(ids, p.id)
+	}
+	return append(names, "Off"), append(ids, badgeOff)
+}
+
+// badgePicker chooses whose resets the menu bar badge counts down to.
+func (a *app) badgePicker(c *ui.Context) {
+	names, ids := badgeChoices()
+	i := max(0, slices.Index(ids, a.settings.Badge))
+	choice := names[i]
+	card(c).PaddingStart(12).PaddingEnd(6).PaddingY(6).AlignItems(ui.Center).Gap(8).Children(func() {
+		ui.Text(c, "Menu bar badge").FontSize(13).FontWeight(500).Grow(1).
+			Tooltip("The time to the soonest reset, when under a day away")
+		ui.Select(c.Key("badge"), &choice, names).Label("Menu bar badge").OnChange(func() {
+			if j := slices.Index(names, choice); j >= 0 {
+				a.setBadge(ids[j])
+			}
+		})
 	})
 }
 

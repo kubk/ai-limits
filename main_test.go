@@ -92,10 +92,43 @@ func TestBadgeText(t *testing.T) {
 		25 * time.Hour:                "",
 		-time.Minute:                  "",
 	} {
-		if got := badgeText(in(d), now); got != want {
+		if got := badgeText(in(d), badgeAny, now); got != want {
 			t.Errorf("%v: got %q, want %q", d, got, want)
 		}
 	}
+}
+
+func TestBadgeOnly(t *testing.T) {
+	now := time.Now()
+	w := map[string][]limits.Window{
+		"copilot": {{ResetsAt: now.Add(18 * time.Hour)}},
+		"claude":  {{ResetsAt: now.Add(5 * time.Hour)}},
+	}
+	for only, want := range map[string]string{badgeAny: "5h", "copilot": "18h", "claude": "5h", "codex": "", badgeOff: ""} {
+		if got := badgeText(w, only, now); got != want {
+			t.Errorf("%q: got %q, want %q", only, got, want)
+		}
+	}
+}
+
+func TestBadgePicker(t *testing.T) {
+	a := sample()
+	a.settings.Order = []string{"claude"}
+	var saved []settings
+	a.save = func(s settings) { saved = append(saved, s) }
+	a.setBadge("claude")
+	if a.settings.Badge != "claude" || len(saved) != 1 || saved[0].Badge != "claude" || !slices.Equal(saved[0].Order, []string{"claude"}) {
+		t.Fatalf("settings %+v, saved %+v", a.settings, saved)
+	}
+	tt := ui.NewTester(a.view, popoverWidth, 720)
+	if err := tt.Click("Settings"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Menu bar badge") || !tt.HasText("Claude") {
+		t.Errorf("texts %q", tt.Texts())
+	}
+	snap(t, tt, "settings.png")
 }
 
 func TestReorder(t *testing.T) {
@@ -107,10 +140,9 @@ func TestReorder(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if tt.HasText("96%") || !tt.HasText("Order") {
+	if tt.HasText("96%") || !tt.HasText("Settings") {
 		t.Fatalf("settings screen texts %q", tt.Texts())
 	}
-	snap(t, tt, "settings.png")
 	if err := tt.Click("Move Copilot up"); err != nil {
 		t.Fatal(err)
 	}
