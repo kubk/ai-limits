@@ -108,7 +108,10 @@ func (a *app) limitsScreen() {
 		})
 		iconButton("Settings", "", "gearshape", false, func() { a.editing.Set(true) })
 	})
-	ui.For(func() []provider { return ordered(a.settings.Get().Order) },
+	ui.For(func() []provider {
+		st := a.settings.Get()
+		return slices.DeleteFunc(ordered(st.Order), func(p provider) bool { return slices.Contains(st.Hidden, p.id) })
+	},
 		func(p provider) string { return p.id }, a.section)
 }
 
@@ -121,16 +124,20 @@ func (a *app) settingsScreen() {
 		iconButton("Done", "", "checkmark", false, func() { a.editing.Set(false) })
 	})
 	ui.Column().Style(s.Gap(6)).Children(func() {
-		// Made again as the order changes: the first and last rows'
-		// buttons are disabled.
+		// Made again as the order or the shown providers change: the
+		// first and last rows' buttons are disabled.
 		ui.Dynamic(func() {
-			list := ordered(a.settings.Get().Order)
+			st := a.settings.Get()
+			list := ordered(st.Order)
 			for i, p := range list {
+				shown := ui.NewSignal(!slices.Contains(st.Hidden, p.id))
 				ui.Row().Style(settingRow).Children(func() {
 					ui.Icon(p.icon).Style(s.Width(15), s.Height(15), s.TextColor(p.color))
 					ui.Text(p.name).Style(s.FontSize(13), s.FontWeight(s.Medium), s.Grow(1))
 					iconButton("Move "+p.name+" up", "Move up", "chevron.up", i == 0, func() { a.move(i, -1) })
 					iconButton("Move "+p.name+" down", "Move down", "chevron.down", i == len(list)-1, func() { a.move(i, +1) })
+					ui.Checkbox(shown, "").Label("Show " + p.name).Tooltip("Show in the limits").Style(s.MarginStart(4)).
+						OnChange(func() { a.setShown(p.id, shown.Peek()) })
 				})
 			}
 		})

@@ -216,6 +216,37 @@ func TestReorder(t *testing.T) {
 	clean(t, tt)
 }
 
+// A provider unchecked in the settings leaves the limits, and comes back
+// as it is checked again.
+func TestHide(t *testing.T) {
+	a := sample()
+	var saved []settings
+	a.save = func(s settings) { saved = append(saved, s) }
+	tt := ui.NewTester(a.view, popoverWidth, 720)
+	for _, step := range []string{"Settings", "Show Claude", "Done"} {
+		if err := tt.Click(step); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+	}
+	if tt.HasText("Claude") || tt.HasText("Weekly · Fable") || !tt.HasText("Codex") || !tt.HasText("Amp") {
+		t.Errorf("texts with Claude hidden %q", tt.Texts())
+	}
+	if len(saved) != 1 || !slices.Equal(saved[0].Hidden, []string{"claude"}) {
+		t.Errorf("saved %+v", saved)
+	}
+	for _, step := range []string{"Settings", "Show Claude", "Done"} {
+		if err := tt.Click(step); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+	}
+	if !tt.HasText("Weekly · Fable") || len(a.settings.Peek().Hidden) != 0 {
+		t.Errorf("texts %q, hidden %v", tt.Texts(), a.settings.Peek().Hidden)
+	}
+	clean(t, tt)
+}
+
 func TestOrdered(t *testing.T) {
 	var ids []string
 	for _, p := range ordered([]string{"copilot", "gone", "copilot"}) {

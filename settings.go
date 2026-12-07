@@ -17,6 +17,9 @@ type settings struct {
 	// Badge is whose resets the menu bar badge counts down to: a provider
 	// id, badgeAny ("") for all of them, or badgeOff.
 	Badge string `json:"badge,omitempty"`
+	// Hidden is the provider ids turned off on the settings screen, left
+	// out of the limits screen. Any other provider shows.
+	Hidden []string `json:"hidden,omitempty"`
 }
 
 const (
@@ -25,7 +28,7 @@ const (
 )
 
 func (s settings) clone() settings {
-	return settings{Order: slices.Clone(s.Order), Badge: s.Badge}
+	return settings{Order: slices.Clone(s.Order), Badge: s.Badge, Hidden: slices.Clone(s.Hidden)}
 }
 
 func settingsPath() string {
@@ -92,6 +95,16 @@ func (a *app) move(i, delta int) {
 	}
 	st := a.settings.Peek().clone()
 	st.Order = order
+	a.setSettings(st)
+}
+
+// setShown shows or hides a provider on the limits screen, and saves it.
+func (a *app) setShown(id string, shown bool) {
+	st := a.settings.Peek().clone()
+	st.Hidden = slices.DeleteFunc(st.Hidden, func(h string) bool { return h == id })
+	if !shown {
+		st.Hidden = append(st.Hidden, id)
+	}
 	a.setSettings(st)
 }
 
