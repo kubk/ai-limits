@@ -152,14 +152,47 @@ func (a *app) badgePicker() {
 	names, ids := badgeChoices()
 	choice := ui.NewSignal(names[max(0, slices.Index(ids, a.settings.Peek().Badge))])
 	ui.Row().Style(settingRow).Children(func() {
-		ui.Text("Menu bar badge").Style(s.FontSize(13), s.FontWeight(s.Medium), s.Grow(1)).
-			Tooltip("The time to the soonest reset, when under a day away")
+		ui.Text("Menu bar badge").Style(s.FontSize(13), s.FontWeight(s.Medium))
+		badgeInfo()
+		ui.Spacer()
 		ui.Select(choice, names).Label("Menu bar badge").OnChange(func() {
 			if j := slices.Index(names, choice.Peek()); j >= 0 {
 				a.setBadge(ids[j])
 			}
 		})
 	})
+}
+
+// badgeInfo is the info button beside the badge's label: hovering it
+// shows what the badge is, and a click keeps that open until a press
+// outside or Escape.
+func badgeInfo() {
+	open := ui.NewSignal(false)
+	pinned := false
+	ui.Effect(func() {
+		if !open.Get() {
+			pinned = false
+		}
+	})
+	btn := ui.ButtonBase().Label("About the menu bar badge").
+		OnHover(func(in bool) {
+			if !pinned {
+				open.Set(in)
+			}
+		}).
+		OnClick(func() {
+			pinned = !pinned
+			open.Set(pinned)
+		}).
+		Style(s.Width(18), s.Height(18), s.Radius(9), s.Align(s.Center), s.Justify(s.Center), hoverable).
+		Children(func() {
+			sfsymbols.Symbol("info.circle").Size(12).Color(s.Palette.TextMuted)
+		})
+	ui.Popover(btn, open, func(panel ui.Element) {
+		panel.Style(s.Width(220), s.Padding(10), s.Radius(10))
+		ui.Text("Counts down to the next limit reset of the provider you choose, once it is less than a day away.").
+			Style(noteText)
+	}, ui.Placement{Side: ui.SideTop, Offset: 6})
 }
 
 func (a *app) section(p provider) {
