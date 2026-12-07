@@ -80,7 +80,7 @@ func ordered(order []string) []provider {
 // move swaps the provider at i with its neighbor by delta (-1 up, +1 down)
 // and saves the new order through a.save.
 func (a *app) move(i, delta int) {
-	list := ordered(a.settings.Order)
+	list := ordered(a.settings.Peek().Order)
 	j := i + delta
 	if i < 0 || j < 0 || i >= len(list) || j >= len(list) {
 		return
@@ -90,21 +90,22 @@ func (a *app) move(i, delta int) {
 	for k, p := range list {
 		order[k] = p.id
 	}
-	a.settings.Order = order
-	a.persist()
+	st := a.settings.Peek().clone()
+	st.Order = order
+	a.setSettings(st)
 }
 
 // setBadge sets whose resets the menu bar badge shows, and saves it.
 func (a *app) setBadge(badge string) {
-	a.settings.Badge = badge
-	a.persist()
-	if a.tray != nil {
-		a.updateIcon()
-	}
+	st := a.settings.Peek().clone()
+	st.Badge = badge
+	a.setSettings(st)
+	a.updateIcon()
 }
 
-func (a *app) persist() {
+func (a *app) setSettings(st settings) {
+	a.settings.Set(st)
 	if a.save != nil {
-		a.save(a.settings.clone())
+		a.save(st.clone())
 	}
 }

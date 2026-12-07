@@ -15,20 +15,32 @@ import (
 func sample() *app {
 	now := time.Now()
 	week := now.Add(141*time.Hour + 30*time.Minute)
-	return &app{
-		errs: map[string]error{},
-		windows: map[string][]limits.Window{
-			"codex":   {{ID: "primary", Label: "Monthly", UsedPercent: 4, DurationMins: 43200, ResetsAt: now.Add(101*time.Hour + 30*time.Minute)}},
-			"copilot": {{ID: "premium", Label: "Monthly", UsedPercent: 84.93, DurationMins: 43200, ResetsAt: now.Add(14*24*time.Hour + 19*time.Hour)}},
-			"amp": {
-				{ID: "orb", Label: "Orb time", UsedPercent: 32.8, DurationMins: 43200, ResetsAt: now.Add(14 * 24 * time.Hour), Amount: "504h"},
-				{ID: "agent", Label: "Agent", UsedPercent: 3.05, DurationMins: 43200, ResetsAt: now.Add(14 * 24 * time.Hour)},
-			},
-			"claude": {
-				{ID: "seven_day", Label: "Weekly", UsedPercent: 2, DurationMins: 10080, ResetsAt: week},
-				{ID: "seven_day_fable", Label: "Weekly · Fable", UsedPercent: 1, DurationMins: 10080, ResetsAt: week},
-			},
+	return newApp(map[string][]limits.Window{
+		"codex":   {{ID: "primary", Label: "Monthly", UsedPercent: 4, DurationMins: 43200, ResetsAt: now.Add(101*time.Hour + 30*time.Minute)}},
+		"copilot": {{ID: "premium", Label: "Monthly", UsedPercent: 84.93, DurationMins: 43200, ResetsAt: now.Add(14*24*time.Hour + 19*time.Hour)}},
+		"amp": {
+			{ID: "orb", Label: "Orb time", UsedPercent: 32.8, DurationMins: 43200, ResetsAt: now.Add(14 * 24 * time.Hour), Amount: "504h"},
+			{ID: "agent", Label: "Agent", UsedPercent: 3.05, DurationMins: 43200, ResetsAt: now.Add(14 * 24 * time.Hour)},
 		},
+		"claude": {
+			{ID: "seven_day", Label: "Weekly", UsedPercent: 2, DurationMins: 10080, ResetsAt: week},
+			{ID: "seven_day_fable", Label: "Weekly · Fable", UsedPercent: 1, DurationMins: 10080, ResetsAt: week},
+		},
+	}, settings{}, now)
+}
+
+// clean fails the test on signals read outside bindings, effects that
+// follow nothing, and signals written where views and effects run.
+func clean(t *testing.T, tt *ui.Tester) {
+	t.Helper()
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked signal reads: %v", u)
+	}
+	if u := tt.StaticEffects(); len(u) > 0 {
+		t.Errorf("static effects: %v", u)
+	}
+	if u := tt.OwnedWrites(); len(u) > 0 {
+		t.Errorf("owned writes: %v", u)
 	}
 }
 
@@ -62,15 +74,41 @@ func TestView(t *testing.T) {
 			name = "dark.png"
 		}
 		snap(t, tt, name)
+		clean(t, tt)
 	}
 }
 
 func TestPlaceholderAndErrors(t *testing.T) {
-	a := &app{windows: map[string][]limits.Window{}, errs: map[string]error{"codex": limits.ErrNotInstalled}}
+	a := newApp(nil, settings{}, time.Now())
+	a.errs.Set(map[string]error{"codex": limits.ErrNotInstalled})
 	tt := ui.NewTester(a.view, popoverWidth, 400)
 	if !tt.HasText("Reading limits…") || !tt.HasText("Install the codex CLI and sign in to see its limits.") {
 		t.Errorf("texts %q", tt.Texts())
 	}
+	clean(t, tt)
+}
+
+// A read that lands while the popover is open shows at once.
+func TestReadLands(t *testing.T) {
+	a := newApp(nil, settings{}, time.Now())
+	a.loading.Set(true)
+	tt := ui.NewTester(a.view, popoverWidth, 720)
+	if !tt.HasText("Reading limits…") {
+		t.Fatalf("texts %q", tt.Texts())
+	}
+	out := make([]read, len(providers))
+	for i, p := range providers {
+		out[i] = read{err: limits.ErrNotInstalled}
+		if p.id == "claude" {
+			out[i] = read{windows: []limits.Window{{ID: "five_hour", Label: "5-hour", UsedPercent: 30, DurationMins: 300, ResetsAt: time.Now().Add(2 * time.Hour)}}}
+		}
+	}
+	a.apply(out)
+	tt.Frame()
+	if !tt.HasText("70%") || !tt.HasText("5-hour") || tt.HasText("Reading limits…") {
+		t.Errorf("texts %q", tt.Texts())
+	}
+	clean(t, tt)
 }
 
 func TestBadgeText(t *testing.T) {
@@ -113,12 +151,12 @@ func TestBadgeOnly(t *testing.T) {
 
 func TestBadgePicker(t *testing.T) {
 	a := sample()
-	a.settings.Order = []string{"claude"}
+	a.settings.Set(settings{Order: []string{"claude"}})
 	var saved []settings
 	a.save = func(s settings) { saved = append(saved, s) }
 	a.setBadge("claude")
-	if a.settings.Badge != "claude" || len(saved) != 1 || saved[0].Badge != "claude" || !slices.Equal(saved[0].Order, []string{"claude"}) {
-		t.Fatalf("settings %+v, saved %+v", a.settings, saved)
+	if a.settings.Peek().Badge != "claude" || len(saved) != 1 || saved[0].Badge != "claude" || !slices.Equal(saved[0].Order, []string{"claude"}) {
+		t.Fatalf("settings %+v, saved %+v", a.settings.Peek(), saved)
 	}
 	tt := ui.NewTester(a.view, popoverWidth, 720)
 	if err := tt.Click("Settings"); err != nil {
@@ -128,7 +166,19 @@ func TestBadgePicker(t *testing.T) {
 	if !tt.HasText("Menu bar badge") || !tt.HasText("Claude") {
 		t.Errorf("texts %q", tt.Texts())
 	}
+	if err := tt.Click("Menu bar badge"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Off"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := a.settings.Peek().Badge; got != badgeOff {
+		t.Errorf("badge %q after choosing Off, texts %q", got, tt.Texts())
+	}
 	snap(t, tt, "settings.png")
+	clean(t, tt)
 }
 
 func TestReorder(t *testing.T) {
@@ -152,8 +202,8 @@ func TestReorder(t *testing.T) {
 	}
 	tt.Frame()
 	want := []string{"copilot", "codex", "claude", "amp"}
-	if !slices.Equal(a.settings.Order, want) || len(saved) != 2 || !slices.Equal(saved[1].Order, want) {
-		t.Fatalf("order %v, saved %v", a.settings.Order, saved)
+	if !slices.Equal(a.settings.Peek().Order, want) || len(saved) != 2 || !slices.Equal(saved[1].Order, want) {
+		t.Fatalf("order %v, saved %v", a.settings.Peek().Order, saved)
 	}
 	if err := tt.Click("Done"); err != nil {
 		t.Fatal(err)
@@ -163,6 +213,7 @@ func TestReorder(t *testing.T) {
 	if i, j := slices.Index(texts, "Copilot"), slices.Index(texts, "Codex"); i < 0 || j < 0 || i > j {
 		t.Errorf("limits not in the new order: %q", texts)
 	}
+	clean(t, tt)
 }
 
 func TestOrdered(t *testing.T) {
