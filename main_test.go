@@ -96,16 +96,20 @@ func TestReadLands(t *testing.T) {
 	if !tt.HasText("Reading limits…") {
 		t.Fatalf("texts %q", tt.Texts())
 	}
-	out := make([]read, len(providers))
-	for i, p := range providers {
-		out[i] = read{err: limits.ErrNotInstalled}
-		if p.id == "claude" {
-			out[i] = read{windows: []limits.Window{{ID: "five_hour", Label: "5-hour", UsedPercent: 30, DurationMins: 300, ResetsAt: time.Now().Add(2 * time.Hour)}}}
+	// One provider lands while the others still read.
+	a.apply("claude", []limits.Window{{ID: "five_hour", Label: "5-hour", UsedPercent: 30, DurationMins: 300, ResetsAt: time.Now().Add(2 * time.Hour)}}, nil)
+	tt.Frame()
+	if !tt.HasText("70%") || !tt.HasText("5-hour") || !tt.HasText("Reading limits…") {
+		t.Errorf("texts %q", tt.Texts())
+	}
+	for _, p := range providers {
+		if p.id != "claude" {
+			a.apply(p.id, nil, limits.ErrNotInstalled)
 		}
 	}
-	a.apply(out)
+	a.loading.Set(false)
 	tt.Frame()
-	if !tt.HasText("70%") || !tt.HasText("5-hour") || tt.HasText("Reading limits…") {
+	if !tt.HasText("70%") || tt.HasText("Reading limits…") {
 		t.Errorf("texts %q", tt.Texts())
 	}
 	clean(t, tt)

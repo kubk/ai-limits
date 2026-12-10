@@ -76,7 +76,8 @@ var providers = []provider{
 	{"amp", "Amp", "amp", limits.Amp, s.LightDark(s.Hex("#1F6B45"), s.Hex("#5FD38D")), ampIcon},
 }
 
-// refresh reads all providers in parallel, off the main thread.
+// refresh reads all providers in parallel, off the main thread. Each
+// answer shows as it lands; loading stays on until the last one.
 func (a *app) refresh() {
 	if a.loading.Peek() {
 		return
@@ -86,47 +87,38 @@ func (a *app) refresh() {
 	}
 	a.loading.Set(true)
 	a.lastLoad = time.Now()
+	var wg sync.WaitGroup
+	for _, p := range providers {
+		wg.Go(func() {
+			w, err := p.read(context.Background())
+			a.onMain(func() { a.apply(p.id, w, err) })
+		})
+	}
 	go func() {
-		out := make([]read, len(providers))
-		var wg sync.WaitGroup
-		for i, p := range providers {
-			wg.Go(func() {
-				w, err := p.read(context.Background())
-				out[i] = read{w, err}
-			})
-		}
 		wg.Wait()
+		// After every apply above: RunOnMain waits for its fn to run.
 		a.onMain(func() {
-			a.apply(out)
+			a.loading.Set(false)
 			go saveCache(a.windows.Peek()) // a new map, which nothing changes
 		})
 	}()
 }
 
-// read is one provider's answer.
-type read struct {
-	windows []limits.Window
-	err     error
-}
-
-// apply takes the answers of a read, in the order of providers, into new
-// maps. Earlier numbers stay through a failure, unless the CLI is gone.
-func (a *app) apply(out []read) {
+// apply takes one provider's answer into new maps. Earlier numbers stay
+// through a failure, unless the CLI is gone.
+func (a *app) apply(id string, w []limits.Window, err error) {
 	windows, errs := maps.Clone(a.windows.Peek()), maps.Clone(a.errs.Peek())
-	for i, p := range providers {
-		if r := out[i]; r.err != nil {
-			errs[p.id] = r.err
-			if errors.Is(r.err, limits.ErrNotInstalled) {
-				delete(windows, p.id)
-			}
-		} else {
-			windows[p.id] = r.windows
-			delete(errs, p.id)
+	if err != nil {
+		errs[id] = err
+		if errors.Is(err, limits.ErrNotInstalled) {
+			delete(windows, id)
 		}
+	} else {
+		windows[id] = w
+		delete(errs, id)
 	}
 	a.windows.Set(windows)
 	a.errs.Set(errs)
-	a.loading.Set(false)
 	a.now.Set(time.Now())
 	a.updateIcon()
 }
