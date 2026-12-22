@@ -168,6 +168,7 @@ func (a *app) toggle() {
 		Popover:    true,
 		Content:    ui.View(a.view),
 	})
+	snapResizes(a.panel)
 	a.panel.OnClosed(func() {
 		a.panel = nil
 		a.editing.Set(false) // the next open shows the limits
