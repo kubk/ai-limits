@@ -13,7 +13,8 @@ import (
 	"time"
 )
 
-// Amp runs `amp usage`, which prints the paid tier's two monthly pools:
+// Amp runs `amp usage`, which prints the paid tier's two monthly pools, of
+// which only orb time is shown:
 //
 //	**Amp Megawatt Tier:** agent usage $19.39 of $20.00 remaining (97%), orb usage
 //	504h of 750h a1.small orb hours remaining (67%) - period 2026-11-09 to 2026-12-09, …
@@ -51,44 +52,29 @@ func Amp(ctx context.Context) ([]Window, error) {
 }
 
 var (
-	ampAgent  = regexp.MustCompile(`agent usage \$([\d,.]+) of \$([\d,.]+) remaining`)
 	ampOrb    = regexp.MustCompile(`orb usage ([\d,.]+)h of ([\d,.]+)h .*?remaining`)
 	ampPeriod = regexp.MustCompile(`period (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})`)
 )
 
 func ampWindows(s string) []Window {
-	var start, end time.Time
-	if m := ampPeriod.FindStringSubmatch(s); m != nil {
-		start, _ = time.Parse(time.DateOnly, m[1])
-		end, _ = time.Parse(time.DateOnly, m[2])
+	m := ampOrb.FindStringSubmatch(s)
+	if m == nil {
+		return nil
 	}
-	window := func(id, label string, m []string, unit string) (Window, bool) {
-		if m == nil {
-			return Window{}, false
-		}
-		left, err1 := strconv.ParseFloat(strings.ReplaceAll(m[1], ",", ""), 64)
-		total, err2 := strconv.ParseFloat(strings.ReplaceAll(m[2], ",", ""), 64)
-		if err1 != nil || err2 != nil || total <= 0 {
-			return Window{}, false
-		}
-		w := Window{ID: id, Label: label, UsedPercent: clampPercent(100 - left/total*100), ResetsAt: end}
-		// Orb time shows in hours; agent usage as a percent, like the rest.
-		if unit == "h" {
-			w.Amount = hours(left)
-		}
-		if !start.IsZero() && end.After(start) {
-			w.DurationMins = int(end.Sub(start).Minutes())
-		}
-		return w, true
+	left, err1 := strconv.ParseFloat(strings.ReplaceAll(m[1], ",", ""), 64)
+	total, err2 := strconv.ParseFloat(strings.ReplaceAll(m[2], ",", ""), 64)
+	if err1 != nil || err2 != nil || total <= 0 {
+		return nil
 	}
-	var out []Window
-	if w, ok := window("orb", "Orb time", ampOrb.FindStringSubmatch(s), "h"); ok {
-		out = append(out, w)
+	w := Window{ID: "orb", Label: "Orb time", UsedPercent: clampPercent(100 - left/total*100), Amount: hours(left)}
+	if p := ampPeriod.FindStringSubmatch(s); p != nil {
+		start, _ := time.Parse(time.DateOnly, p[1])
+		w.ResetsAt, _ = time.Parse(time.DateOnly, p[2])
+		if !start.IsZero() && w.ResetsAt.After(start) {
+			w.DurationMins = int(w.ResetsAt.Sub(start).Minutes())
+		}
 	}
-	if w, ok := window("agent", "Agent", ampAgent.FindStringSubmatch(s), "$"); ok {
-		out = append(out, w)
-	}
-	return out
+	return []Window{w}
 }
 
 // hours renders whole hours, rounded down so as not to promise more than

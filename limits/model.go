@@ -8,7 +8,7 @@
 //     (what the Agent SDK's usage() and the /usage command send).
 //   - Copilot: `gh api /copilot_internal/user`, with gh's own login, the
 //     quota the Copilot editors read.
-//   - Amp: `amp usage`, the tier's monthly agent and orb pools.
+//   - Amp: `amp usage`, the tier's monthly orb time.
 //
 // No prompt is ever sent, so no tokens are spent.
 package limits
