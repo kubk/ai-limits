@@ -20,7 +20,6 @@ func sample() *app {
 		"copilot": {{ID: "premium", Label: "Monthly", UsedPercent: 84.93, DurationMins: 43200, ResetsAt: now.Add(14*24*time.Hour + 19*time.Hour)}},
 		"amp": {
 			{ID: "orb", Label: "Orb time", UsedPercent: 32.8, DurationMins: 43200, ResetsAt: now.Add(14 * 24 * time.Hour), Amount: "504h"},
-			{ID: "agent", Label: "Agent", UsedPercent: 3.05, DurationMins: 43200, ResetsAt: now.Add(14 * 24 * time.Hour)},
 		},
 		"claude": {
 			{ID: "seven_day", Label: "Weekly", UsedPercent: 2, DurationMins: 10080, ResetsAt: week},
@@ -122,7 +121,6 @@ func TestBadgeText(t *testing.T) {
 			"codex": {{ResetsAt: now.Add(29 * 24 * time.Hour)}},
 			"amp": {
 				{ID: "orb", Label: "Orb time", UsedPercent: 32.8, DurationMins: 43200, ResetsAt: now.Add(14 * 24 * time.Hour), Amount: "504h"},
-				{ID: "agent", Label: "Agent", UsedPercent: 3.05, DurationMins: 43200, ResetsAt: now.Add(14 * 24 * time.Hour)},
 			},
 			"claude": {{ResetsAt: now.Add(d)}, {}},
 		}

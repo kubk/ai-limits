@@ -69,32 +69,6 @@ func (w Window) PaceRemaining(now time.Time) (float64, bool) {
 	return (1 - e) * 100, ok
 }
 
-type Pace int
-
-const (
-	PaceUnknown Pace = iota
-	PaceUnder        // some will be left at reset
-	PaceOn
-	PaceAhead // spending faster than the window elapses
-)
-
-// Pace compares usage with elapsed time, within ±5 points as on pace.
-func (w Window) Pace(now time.Time) Pace {
-	e, ok := w.elapsedShare(now)
-	if !ok {
-		return PaceUnknown
-	}
-	gap := w.UsedPercent - e*100
-	switch {
-	case gap > 5:
-		return PaceAhead
-	case gap < -5:
-		return PaceUnder
-	default:
-		return PaceOn
-	}
-}
-
 // FormatDuration renders "4d 5h", "3h 12m" or "7m".
 func FormatDuration(d time.Duration) string {
 	if d < 0 {

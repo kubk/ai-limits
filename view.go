@@ -262,34 +262,10 @@ func (a *app) meter(w limits.Window, color s.Color) {
 					ui.Text(fmt.Sprintf("%d%%", left)).Style(bigNumber)
 					ui.Text("left").Style(small, s.TextColor(s.Palette.TextMuted))
 				}
-				ui.DynamicOn(func() limits.Pace { return w.Pace(a.now.Get()) }, paceIcon)
 			})
 		})
 		a.bar(w, left, color)
 	})
-}
-
-// Lucide's trending-down, gauge and trending-up, as T3's PaceIcon.
-var (
-	trendingDown = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/></svg>`))
-	trendingUp   = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg>`))
-	gauge        = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>`))
-)
-
-func paceIcon(p limits.Pace) {
-	var icon *ui.SVG
-	var tip string
-	switch p {
-	case limits.PaceUnder:
-		icon, tip = trendingDown, "Under pace: some will be left at reset"
-	case limits.PaceOn:
-		icon, tip = gauge, "On pace: usage matches the time gone by"
-	case limits.PaceAhead:
-		icon, tip = trendingUp, "Ahead of pace: may run out before reset"
-	default:
-		return
-	}
-	ui.Icon(icon).Tooltip(tip).Style(s.Width(14), s.Height(14), s.Y(2), s.TextColor(s.Palette.TextMuted))
 }
 
 // bar is T3 Code's pooled limit bar: the provider's color at 35% for what

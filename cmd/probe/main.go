@@ -19,7 +19,7 @@ func main() {
 		fmt.Printf("%s err=%v\n", p.name, err)
 		for _, w := range windows {
 			pace, _ := w.PaceRemaining(now)
-			fmt.Printf("  %-18s %3d%% left %-6s pace-mark %.0f%%  pace %d  resets in %s\n", w.Label, w.Remaining(), w.Amount, pace, w.Pace(now), limits.FormatDuration(w.ResetsAt.Sub(now)))
+			fmt.Printf("  %-18s %3d%% left %-6s pace-mark %.0f%%  resets in %s\n", w.Label, w.Remaining(), w.Amount, pace, limits.FormatDuration(w.ResetsAt.Sub(now)))
 		}
 	}
 }
