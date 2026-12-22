@@ -255,13 +255,12 @@ func (a *app) meter(w limits.Window, color s.Color) {
 		ui.Column().Style(s.Width(118), s.Gap(1)).Children(func() {
 			ui.Text(w.Label).Style(small, s.SingleLine(true))
 			ui.Row().Style(s.Align(s.Baseline), s.Gap(5)).Children(func() {
-				if w.Amount != "" {
-					// No "left": an amount such as $19.39 fills the column.
-					ui.Text(w.Amount).Style(bigNumber)
-				} else {
-					ui.Text(fmt.Sprintf("%d%%", left)).Style(bigNumber)
-					ui.Text("left").Style(small, s.TextColor(s.Palette.TextMuted))
+				amount := w.Amount
+				if amount == "" {
+					amount = fmt.Sprintf("%d%%", left)
 				}
+				ui.Text(amount).Style(bigNumber)
+				ui.Text("left").Style(small, s.TextColor(s.Palette.TextMuted))
 			})
 		})
 		a.bar(w, left, color)
