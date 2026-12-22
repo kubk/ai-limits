@@ -293,9 +293,9 @@ func paceIcon(p limits.Pace) {
 }
 
 // bar is T3 Code's pooled limit bar: the provider's color at 35% for what
-// is left, faint hatching over what is used, the even-pace tick in a gap
-// cut from the bar, and the reset chip at its end. It paints as of a.now,
-// and again as that moves.
+// is left (70% on light, where 35% washes out), faint hatching over what is
+// used, the even-pace tick in a gap cut from the bar, and the reset chip at
+// its end. It paints as of a.now, and again as that moves.
 func (a *app) bar(w limits.Window, left int, color s.Color) {
 	remaining := float32(left) / 100
 	tip := ""
@@ -307,6 +307,8 @@ func (a *app) bar(w limits.Window, left int, color s.Color) {
 		return max(r.X+3, min(r.X+r.W*float32(pace)/100, r.X+r.W-3))
 	}
 	const radius = 6
+	fill := s.LightDark(color.Alpha(0.7), color.Alpha(0.35))
+	hatching := s.LightDark(color.Alpha(0.35), color.Alpha(0.2))
 	var el ui.Element
 	ui.Row().Ref(&el).Tooltip(tip).Style(s.Grow(1), s.Height(32), s.Radius(radius), s.PaddingX(8), center).
 		Draw(func(p *ui.Painter, r ui.Rect) {
@@ -322,10 +324,10 @@ func (a *app) bar(w limits.Window, left int, color s.Color) {
 			paint := func() {
 				p.Fill(r, barMuted, radius)
 				if fillW > 0 {
-					p.Fill(ui.Rect{X: r.X, Y: r.Y, W: fillW, H: r.H}, color.Alpha(0.35), radius)
+					p.Fill(ui.Rect{X: r.X, Y: r.Y, W: fillW, H: r.H}, fill, radius)
 				}
 				if used.W > 0 {
-					p.Clip(used, 0, func() { p.StrokePath(&hatch, 1, color.Alpha(0.2)) })
+					p.Clip(used, 0, func() { p.StrokePath(&hatch, 1, hatching) })
 				}
 			}
 			p.Clip(r, radius, func() {

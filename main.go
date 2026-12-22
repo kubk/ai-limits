@@ -62,7 +62,7 @@ type provider struct {
 	id, name string
 	cli      string // the CLI the limits are read through
 	read     func(context.Context) ([]limits.Window, error)
-	color    s.Color // light and dark; bars fill with it at 35%, as T3's
+	color    s.Color // light and dark; bars fill with a translucent tint of it
 	icon     *ui.SVG
 }
 
